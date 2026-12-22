@@ -62,6 +62,7 @@ module Data.Bytewise
     getByteString,
     getShortByteString,
     getWith,
+    getListOf,
     skip,
     remaining,
     isEmpty,
@@ -810,20 +811,30 @@ instance (Serial a, Serial b, Serial c, Serial d, Serial e) => Serial (a, b, c, 
 instance (Serial a) => Serial [a] where
   put xs = putLE @Word64 (fromIntegral (length xs)) *> mapM_ put xs
   {-# INLINE put #-}
-  get = getLE @Word64 >>= getElements
+  get = getLE @Word64 >>= \count -> getCounted count get
   {-# INLINE get #-}
   byteSize xs = 8 + sum (map byteSize xs)
   {-# INLINE byteSize #-}
 
--- | So many elements, in their order, each evaluated as it is read.
-getElements :: (Serial a) => Word64 -> Get [a]
-getElements = go []
+-- | So many values, each read with the reader given, in their order: a
+-- list with no count in front. A number below one reads nothing.
+--
+-- The loop is copied to where it is used, so there it calls the reader of
+-- the values directly when GHC knows it.
+getListOf :: Int -> Get a -> Get [a]
+getListOf n = getCounted (fromIntegral (max 0 n))
+{-# INLINE getListOf #-}
+
+-- | 'getListOf', with the count as a list has it in front. Each value is
+-- evaluated as it is read.
+getCounted :: Word64 -> Get a -> Get [a]
+getCounted count element = go [] count
   where
     go acc 0 = pure (reverse acc)
     go acc n = do
-      !x <- get
+      !x <- element
       go (x : acc) (n - 1)
-{-# INLINE getElements #-}
+{-# INLINE getCounted #-}
 
 -- | A non-empty list is written as a list; an empty one is refused.
 instance (Serial a) => Serial (NonEmpty a) where

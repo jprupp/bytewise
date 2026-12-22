@@ -141,6 +141,12 @@ main = hspec $ do
       runGet (isolate 2 (getLE @Word16)) (B.pack [1, 2, 3]) `shouldBe` Right 0x0201
       runGetFailure (skip 1 >> isolate 2 (getLE @Word32)) (B.pack [0, 1, 2, 3, 4])
         `shouldBe` Left (Short {offset = 1, wanted = 4, left = 2})
+    it "reads so many values with getListOf" $ do
+      runGet (getListOf 2 (getLE @Word16)) (B.pack [1, 0, 2, 0, 3]) `shouldBe` Right [1, 2]
+      runGet (getListOf 0 (getLE @Word16)) B.empty `shouldBe` Right []
+      runGet (getListOf (-1) (getLE @Word16)) B.empty `shouldBe` Right []
+      runGetFailure (getListOf 2 (getLE @Word16)) (B.pack [1, 0, 2])
+        `shouldBe` Left (Short {offset = 2, wanted = 2, left = 1})
     it "counts what is left" $
       runGet (skip 1 >> remaining) (B.pack [1, 2, 3]) `shouldBe` Right 2
     it "slices with getBytes and copies with getByteString" $ do
