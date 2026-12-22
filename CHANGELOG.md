@@ -15,3 +15,5 @@ and this project adheres to the
   (`Get`, `runGet`, `decode`) whose failures are values, numbers of a fixed
   width in either byte order (`Fixed`), and the instances of the types of
   `base` and `bytestring`, which write the bytes of `persist` 1.0.
+- `getListOf`: a counted list whose loop is inlined where it is used, so
+  each element is read by a direct call.
