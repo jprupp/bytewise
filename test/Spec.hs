@@ -1,8 +1,8 @@
-{-# OPTIONS_GHC -Wno-orphans #-}
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
+{-# OPTIONS_GHC -Wno-orphans #-}
 
 module Main (main) where
 
@@ -13,6 +13,7 @@ import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Short qualified as SBS
 import Data.Bytewise
+import Data.Either (isLeft)
 import Data.Int (Int16, Int32, Int64, Int8)
 import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -147,6 +148,16 @@ main = hspec $ do
       runGet (getListOf (-1) (getLE @Word16)) B.empty `shouldBe` Right []
       runGetFailure (getListOf 2 (getLE @Word16)) (B.pack [1, 0, 2])
         `shouldBe` Left (Short {offset = 2, wanted = 2, left = 1})
+    it "writes a list with putListOf, with no count in front" $ do
+      runPut (putListOf (putBE @Word16) [1, 2]) `shouldBe` B.pack [0, 1, 0, 2]
+      runPut (putListOf (putBE @Word16) []) `shouldBe` B.empty
+    it "writes and reads an optional value of any form" $ do
+      runPut (putMaybeOf (putBE @Word16) (Just 1)) `shouldBe` B.pack [1, 0, 1]
+      runPut (putMaybeOf (putBE @Word16) Nothing) `shouldBe` B.pack [0]
+      runGet (getMaybeOf (getBE @Word16)) (B.pack [1, 0, 1]) `shouldBe` Right (Just 1)
+      runGet (getMaybeOf (getBE @Word16)) (B.pack [0, 9]) `shouldBe` Right Nothing
+    it "refuses an optional value whose first byte is not 0 or 1" $
+      runGet (getMaybeOf (getBE @Word16)) (B.pack [2, 0, 1]) `shouldSatisfy` isLeft
     it "counts what is left" $
       runGet (skip 1 >> remaining) (B.pack [1, 2, 3]) `shouldBe` Right 2
     it "slices with getBytes and copies with getByteString" $ do

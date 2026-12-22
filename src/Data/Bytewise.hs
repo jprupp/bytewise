@@ -29,6 +29,14 @@
 -- as its length in 8 bytes then its elements, a byte string as its length in
 -- 8 bytes then its bytes, a sum type as the number of its constructor in one
 -- byte then its fields.
+--
+-- Little-endian numbers do not sort as their bytes do. Where the order of the
+-- bytes matters, as in the keys of a sorted database, write a number that is
+-- not negative with 'putBE', or give its field the type t'BigEndian'.
+--
+-- To write a list or an optional value in a form other than that of its
+-- instance, use 'putListOf' and 'putMaybeOf', which take the writer of the
+-- value inside, and read it back with 'getListOf' and 'getMaybeOf'.
 module Data.Bytewise
   ( -- * The class
     Serial (..),
@@ -49,6 +57,8 @@ module Data.Bytewise
     putSize,
     putByteString,
     putShortByteString,
+    putMaybeOf,
+    putListOf,
     putWith,
     putInto,
 
@@ -62,6 +72,7 @@ module Data.Bytewise
     getByteString,
     getShortByteString,
     getWith,
+    getMaybeOf,
     getListOf,
     skip,
     remaining,
@@ -747,17 +758,29 @@ instance Serial Ordering where
 
 -- | 'Nothing' is the byte 0; 'Just' is the byte 1 and the value.
 instance (Serial a) => Serial (Maybe a) where
-  put Nothing = putLE @Word8 0
-  put (Just x) = putLE @Word8 1 *> put x
+  put = putMaybeOf put
   {-# INLINE put #-}
-  get =
-    getTag 1 >>= \case
-      0 -> pure Nothing
-      _ -> Just <$> get
+  get = getMaybeOf get
   {-# INLINE get #-}
   byteSize Nothing = 1
   byteSize (Just x) = 1 + byteSize x
   {-# INLINE byteSize #-}
+
+-- | An optional value, its content written with the writer given: the byte 0
+-- for 'Nothing', the byte 1 and the content for 'Just'.
+putMaybeOf :: (a -> Put ()) -> Maybe a -> Put ()
+putMaybeOf _ Nothing = putLE @Word8 0
+putMaybeOf content (Just x) = putLE @Word8 1 *> content x
+{-# INLINE putMaybeOf #-}
+
+-- | Read what 'putMaybeOf' wrote, the content with the reader given. A first
+-- byte other than 0 and 1 is refused.
+getMaybeOf :: Get a -> Get (Maybe a)
+getMaybeOf content =
+  getTag 1 >>= \case
+    0 -> pure Nothing
+    _ -> Just <$> content
+{-# INLINE getMaybeOf #-}
 
 -- | 'Left' is the byte 0 and its value, 'Right' the byte 1 and its value.
 instance (Serial a, Serial b) => Serial (Either a b) where
@@ -809,12 +832,21 @@ instance (Serial a, Serial b, Serial c, Serial d, Serial e) => Serial (a, b, c, 
 
 -- | A list is its length in 8 bytes, little-endian, then its elements.
 instance (Serial a) => Serial [a] where
-  put xs = putLE @Word64 (fromIntegral (length xs)) *> mapM_ put xs
+  put xs = putLE @Word64 (fromIntegral (length xs)) *> putListOf put xs
   {-# INLINE put #-}
   get = getLE @Word64 >>= \count -> getCounted count get
   {-# INLINE get #-}
   byteSize xs = 8 + sum (map byteSize xs)
   {-# INLINE byteSize #-}
+
+-- | The values of a list, each written with the writer given, in their
+-- order and with no count in front: the caller writes the count, in the width
+-- and byte order it wants, or none where the reader knows it.
+--
+-- > putBE @Word32 (fromIntegral (length xs)) *> putListOf putBE xs
+putListOf :: (a -> Put ()) -> [a] -> Put ()
+putListOf = mapM_
+{-# INLINE putListOf #-}
 
 -- | So many values, each read with the reader given, in their order: a
 -- list with no count in front. A number below one reads nothing.

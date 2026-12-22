@@ -11,7 +11,10 @@ with one class, `Serial`.
   exception.
 - **Byte order** is chosen per number: `putLE`, `putBE`, `getLE`, `getBE`.
   Keys of a sorted store, such as RocksDB, are written big-endian, so that
-  they sort as the numbers do.
+  they sort as the numbers do. The instances of the number types are
+  little-endian; the type `BigEndian` gives a field the other order.
+- **Lists and optional values** in a form of your own: `putListOf`, `getListOf`,
+  `putMaybeOf` and `getMaybeOf` take the writer or reader of the content.
 
 It depends only on `base` and `bytestring`. The instances of their types write
 the same bytes as those of `persist` 1.0, so a program can move from

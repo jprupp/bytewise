@@ -17,3 +17,5 @@ and this project adheres to the
   `base` and `bytestring`, which write the bytes of `persist` 1.0.
 - `getListOf`: a counted list whose loop is inlined where it is used, so
   each element is read by a direct call.
+- `putListOf`, `putMaybeOf` and `getMaybeOf`: a list and an optional value
+  whose content is written and read with the functions given.
