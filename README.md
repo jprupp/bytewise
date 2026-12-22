@@ -1,1 +1,40 @@
-# bytewise: a small binary serializer for Haskell
+# bytewise
+
+A small binary serializer for Haskell: values written to bytes and read back,
+with one class, `Serial`.
+
+- **Writing** takes one piece of memory of exactly the size of the value and
+  fills it in one pass. A type gives its `byteSize` as a formula, or the writer is
+  run once to count its bytes.
+- **Reading** walks a strict `ByteString` by its offset. It is pure: a failure
+  is `Left` with a message and the byte where it happened, never an
+  exception.
+- **Byte order** is chosen per number: `putLE`, `putBE`, `getLE`, `getBE`.
+  Keys of a sorted store, such as RocksDB, are written big-endian, so that
+  they sort as the numbers do.
+
+It depends only on `base` and `bytestring`. The instances of their types write
+the same bytes as those of `persist` 1.0, so a program can move from
+`persist` without changing data it has stored.
+
+## Example
+
+```haskell
+import Data.Bytewise
+import Data.Word (Word32, Word64)
+
+data Entry = Entry Word32 Word64
+
+instance Serial Entry where
+  put (Entry height value) = putBE height >> putLE value
+  get = Entry <$> getBE <*> getLE
+  byteSize _ = 12
+
+-- encode (Entry 7 1000) is 12 bytes; decode reads it back
+```
+
+## When not to use it
+
+The input of a reader is one strict `ByteString`: there is no incremental
+reading of a stream. Read a stream in pieces of known length, or use a
+streaming parser.

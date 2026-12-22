@@ -1,0 +1,50 @@
+name: bytewise
+version: 0.1.0
+synopsis: A small binary serializer that writes each value in one piece of exact size
+description: |
+  One class, Serial, for values written to bytes and read back. A writer
+  knows its size before it writes, so each value is one piece of memory of
+  exactly its length, filled in one pass. A reader walks a strict byte string
+  by its offset and fails with a message, never an exception. The instances
+  of the types of base and bytestring write the bytes that persist 1.0
+  writes. Please see the README on GitHub at
+  <https://github.com/jprupp/bytewise#readme>.
+category: Data, Serialization
+author: JP Rupp
+maintainer: jprupp@protonmail.ch
+license: MIT
+license-file: LICENSE
+github: jprupp/bytewise
+extra-source-files:
+  - README.md
+  - CHANGELOG.md
+ghc-options:
+  - -Wall
+  - -Wcompat
+  - -Wredundant-constraints
+dependencies:
+  - base >= 4.18 && < 5
+  - bytestring >= 0.11.2 && < 0.13
+library:
+  source-dirs: src
+  exposed-modules: Data.Bytewise
+tests:
+  spec:
+    main: Spec.hs
+    source-dirs: test
+    dependencies:
+      - bytewise
+      - hspec >= 2.7 && < 2.12
+      - QuickCheck >= 2.13 && < 2.18
+      # the bytes of the instances are checked against those of persist
+      - persist >= 1.0 && < 1.1
+benchmarks:
+  bench:
+    main: Bench.hs
+    source-dirs: bench
+    ghc-options: '"-with-rtsopts=-A32m -T"'
+    dependencies:
+      - bytewise
+      - deepseq >= 1.4 && < 1.6
+      - persist >= 1.0 && < 1.1
+      - tasty-bench >= 0.3 && < 0.5
