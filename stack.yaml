@@ -1,1 +1,4 @@
 resolver: nightly-2026-12-18
+extra-deps:
+  # the benchmarks only; not in the snapshot
+  - tasty-bench-0.4.1

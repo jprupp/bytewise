@@ -90,7 +90,7 @@ import Foreign.Marshal.Utils (copyBytes)
 import Foreign.Ptr (Ptr, castPtr)
 import Foreign.Storable (Storable, peekByteOff, poke)
 import GHC.ByteOrder qualified as Host
-import GHC.Exts (Addr#, Int (I#), Int#, Ptr (Ptr), RealWorld, State#, isTrue#, plusAddr#, runRW#, (+#), (==#), (>#))
+import GHC.Exts (Addr#, Int (I#), Int#, Ptr (Ptr), RealWorld, State#, isTrue#, oneShot, plusAddr#, runRW#, (+#), (==#), (>#))
 import GHC.Float (castDoubleToWord64, castFloatToWord32, castWord32ToFloat, castWord64ToDouble)
 import GHC.ForeignPtr (unsafeWithForeignPtr)
 import GHC.IO (IO (IO))
@@ -149,24 +149,31 @@ newtype Put a = Put
   { unPut :: Target -> Int# -> State# RealWorld -> (# State# RealWorld, Int#, a #)
   }
 
+-- | A writer from its function, which runs once each time the writer
+-- runs. Telling GHC so ('oneShot') lets it run a writer built in a loop,
+-- such as 'mapM_' of a list, without a closure for each step.
+mkPut :: (Target -> Int# -> State# RealWorld -> (# State# RealWorld, Int#, a #)) -> Put a
+mkPut f = Put (oneShot (\t -> oneShot (\o -> oneShot (\s -> f t o s))))
+{-# INLINE mkPut #-}
+
 instance Functor Put where
-  fmap f (Put m) = Put $ \t o s -> case m t o s of
+  fmap f (Put m) = mkPut $ \t o s -> case m t o s of
     (# s', o', x #) -> let !y = f x in (# s', o', y #)
   {-# INLINE fmap #-}
 
 instance Applicative Put where
-  pure x = Put $ \_ o s -> (# s, o, x #)
+  pure x = mkPut $ \_ o s -> (# s, o, x #)
   {-# INLINE pure #-}
-  Put mf <*> Put mx = Put $ \t o s -> case mf t o s of
+  Put mf <*> Put mx = mkPut $ \t o s -> case mf t o s of
     (# s', o', f #) -> case mx t o' s' of
       (# s'', o'', x #) -> let !y = f x in (# s'', o'', y #)
   {-# INLINE (<*>) #-}
-  Put ma *> Put mb = Put $ \t o s -> case ma t o s of
+  Put ma *> Put mb = mkPut $ \t o s -> case ma t o s of
     (# s', o', _ #) -> mb t o' s'
   {-# INLINE (*>) #-}
 
 instance Monad Put where
-  Put m >>= k = Put $ \t o s -> case m t o s of
+  Put m >>= k = mkPut $ \t o s -> case m t o s of
     (# s', o', x #) -> unPut (k x) t o' s'
   {-# INLINE (>>=) #-}
 
@@ -182,7 +189,7 @@ instance Monoid (Put ()) where
 -- them at the address given. The action must write that many bytes and no
 -- more. It runs only when the bytes are written, not when they are counted.
 putWith :: Int -> (Ptr Word8 -> IO ()) -> Put ()
-putWith (I# n) write = Put $ \t o s -> case t of
+putWith (I# n) write = mkPut $ \t o s -> case t of
   Counting -> (# s, o +# n, () #)
   Buffer start room
     | isTrue# (o +# n ># room) -> overflow s
@@ -239,10 +246,10 @@ putInto p@(Put m) (Ptr start) room@(I# r)
 
 -- | Write the bytes as they are, with no length in front.
 putByteString :: ByteString -> Put ()
-putByteString bytes = putWith n $ \to ->
-  BU.unsafeUseAsCString bytes $ \from -> copyBytes to (castPtr from) n
-  where
-    n = B.length bytes
+putByteString (BI.BS fp n) = putWith n $ \to ->
+  -- not withForeignPtr (as unsafeUseAsCString is): its keepAlive# takes a
+  -- closure for every call
+  unsafeWithForeignPtr fp $ \from -> copyBytes to from n
 {-# INLINE putByteString #-}
 
 -- | Write the bytes of a short byte string as they are, with no length in
@@ -279,34 +286,39 @@ type Result a = (# (# Int#, a #) | Failure #)
 -- at.
 newtype Get a = Get {unGet :: ByteString -> Int# -> Result a}
 
+-- | A reader from its function: 'mkPut' for readers.
+mkGet :: (ByteString -> Int# -> Result a) -> Get a
+mkGet f = Get (oneShot (\bs -> oneShot (\o -> f bs o)))
+{-# INLINE mkGet #-}
+
 instance Functor Get where
-  fmap f (Get m) = Get $ \bs o -> case m bs o of
+  fmap f (Get m) = mkGet $ \bs o -> case m bs o of
     (# (# o', x #) | #) -> let !y = f x in (# (# o', y #) | #)
     (# | e #) -> (# | e #)
   {-# INLINE fmap #-}
 
 instance Applicative Get where
-  pure x = Get $ \_ o -> (# (# o, x #) | #)
+  pure x = mkGet $ \_ o -> (# (# o, x #) | #)
   {-# INLINE pure #-}
-  Get mf <*> Get mx = Get $ \bs o -> case mf bs o of
+  Get mf <*> Get mx = mkGet $ \bs o -> case mf bs o of
     (# (# o', f #) | #) -> case mx bs o' of
       (# (# o'', x #) | #) -> let !y = f x in (# (# o'', y #) | #)
       (# | e #) -> (# | e #)
     (# | e #) -> (# | e #)
   {-# INLINE (<*>) #-}
-  Get ma *> Get mb = Get $ \bs o -> case ma bs o of
+  Get ma *> Get mb = mkGet $ \bs o -> case ma bs o of
     (# (# o', _ #) | #) -> mb bs o'
     (# | e #) -> (# | e #)
   {-# INLINE (*>) #-}
 
 instance Monad Get where
-  Get m >>= k = Get $ \bs o -> case m bs o of
+  Get m >>= k = mkGet $ \bs o -> case m bs o of
     (# (# o', x #) | #) -> unGet (k x) bs o'
     (# | e #) -> (# | e #)
   {-# INLINE (>>=) #-}
 
 instance MonadFail Get where
-  fail why = Get $ \_ o -> (# | Refused (I# o) why #)
+  fail why = mkGet $ \_ o -> (# | Refused (I# o) why #)
   {-# INLINE fail #-}
 
 -- | Read a value from the start of the bytes. Bytes left over after it are
@@ -329,7 +341,7 @@ runGetFailure g bytes = case unGet g bytes 0# of
 -- them from the input at the offset given. The function runs only when the
 -- bytes are there, and its result is evaluated before the reader goes on.
 getWith :: Int -> (ByteString -> Int -> a) -> Get a
-getWith n@(I# n#) f = Get $ \bs o ->
+getWith n@(I# n#) f = mkGet $ \bs o ->
   let have = B.length bs - I# o
    in if
         | n < 0 -> (# | Refused (I# o) ("negative length " <> show n) #)
@@ -365,7 +377,7 @@ skip n = getWith n (\_ _ -> ())
 
 -- | The number of bytes left in the input.
 remaining :: Get Int
-remaining = Get $ \bs o -> let !n = B.length bs - I# o in (# (# o, n #) | #)
+remaining = mkGet $ \bs o -> let !n = B.length bs - I# o in (# (# o, n #) | #)
 {-# INLINE remaining #-}
 
 -- | Whether the input is used up.
@@ -382,14 +394,14 @@ eof = do
 
 -- | Run a reader, and give what it read without moving past it.
 lookAhead :: Get a -> Get a
-lookAhead (Get m) = Get $ \bs o -> case m bs o of
+lookAhead (Get m) = mkGet $ \bs o -> case m bs o of
   (# (# _, x #) | #) -> (# (# o, x #) | #)
   (# | e #) -> (# | e #)
 {-# INLINE lookAhead #-}
 
 -- | Run a reader; if it fails, give 'Nothing' and stay where it started.
 tryGet :: Get a -> Get (Maybe a)
-tryGet (Get m) = Get $ \bs o -> case m bs o of
+tryGet (Get m) = mkGet $ \bs o -> case m bs o of
   (# (# o', x #) | #) -> (# (# o', Just x #) | #)
   (# | _ #) -> (# (# o, Nothing #) | #)
 {-# INLINE tryGet #-}
@@ -398,11 +410,11 @@ tryGet (Get m) = Get $ \bs o -> case m bs o of
 -- ended after them. It must read all of them.
 isolate :: Int -> Get a -> Get a
 isolate n g = do
-  start <- Get $ \_ o -> (# (# o, I# o #) | #)
+  start <- mkGet $ \_ o -> (# (# o, I# o #) | #)
   bytes <- getBytes n
   case runGetFailure (g <* eof) bytes of
     Right x -> pure x
-    Left e -> Get $ \_ _ -> (# | e {offset = offset e + start} #)
+    Left e -> mkGet $ \_ _ -> (# | e {offset = offset e + start} #)
 {-# INLINE isolate #-}
 
 --------------------------------------------------------------------------------
