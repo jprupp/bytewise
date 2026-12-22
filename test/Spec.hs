@@ -6,6 +6,7 @@
 
 module Main (main) where
 
+import Control.Exception (ErrorCall, evaluate)
 import Control.Monad (replicateM)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
@@ -20,7 +21,7 @@ import Data.Proxy (Proxy (..))
 import Data.Typeable (Typeable, typeRep)
 import Data.Word (Word16, Word32, Word64, Word8)
 import Foreign.Marshal.Alloc (allocaBytes)
-import Foreign.Marshal.Array (peekArray)
+import Foreign.Marshal.Array (peekArray, pokeArray)
 import Numeric.Natural (Natural)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
@@ -156,6 +157,17 @@ main = hspec $ do
     it "puts nothing into memory too small" $ do
       n <- allocaBytes 2 $ \p -> putInto (putBE (1 :: Word32)) p 2
       n `shouldBe` Nothing
+    it "writes nothing past the memory given" $ do
+      r <- allocaBytes 6 $ \p -> do
+        pokeArray p [0, 0, 0, 0, 0, 9]
+        n <- putInto (putBE (0x01020304 :: Word32) >> putBE (0x0506 :: Word16)) p 5
+        bytes <- peekArray 6 p
+        pure (n, bytes)
+      r `shouldBe` (Nothing, [1, 2, 3, 4, 0, 9])
+    it "refuses a writer that writes more than its size" $
+      evaluate (runPutSized 2 (putBE (1 :: Word32))) `shouldThrow` (\(_ :: ErrorCall) -> True)
+    it "refuses a writer that writes less than its size" $
+      evaluate (runPutSized 6 (putBE (1 :: Word32))) `shouldThrow` (\(_ :: ErrorCall) -> True)
     it "counts the bytes of a writer" $
       putSize (put (B.pack [1, 2, 3]) >> putLE (1 :: Word16)) `shouldBe` 13
 

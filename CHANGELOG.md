@@ -11,7 +11,7 @@ and this project adheres to the
 ### Added
 
 - `Data.Bytewise`: the class `Serial` (`put`, `get`, `byteSize`), writers of exact
-  byteSize (`Put`, `runPut`, `encode`), a pure reader over strict byte strings
+  size (`Put`, `runPut`, `encode`, `putInto`), a pure reader over strict byte strings
   (`Get`, `runGet`, `decode`) whose failures are values, numbers of a fixed
   width in either byte order (`Fixed`), and the instances of the types of
   `base` and `bytestring`, which write the bytes of `persist` 1.0.

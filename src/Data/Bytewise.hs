@@ -140,6 +140,8 @@ decode = runGet get
 
 -- | Where a writer writes: nowhere, when it only counts its bytes, or the
 -- buffer that starts at the address and holds the number of bytes given.
+-- A write that does not fit in the buffer is not made, but its bytes are
+-- counted, so that the offset at the end tells whether all of them fit.
 data Target = Counting | Buffer Addr# Int#
 
 -- | A writer of bytes, with a result (almost always @()@). It runs in one
@@ -196,15 +198,11 @@ putWith :: Int -> (Ptr Word8 -> IO ()) -> Put ()
 putWith (I# n) write = mkPut $ \t o s -> case t of
   Counting -> (# s, o +# n, () #)
   Buffer start room
-    | isTrue# (o +# n ># room) -> overflow s
+    | isTrue# (o +# n ># room) -> (# s, o +# n, () #)
     | otherwise -> case write (Ptr (plusAddr# start o)) of
         IO action -> case action s of
           (# s', () #) -> (# s', o +# n, () #)
 {-# INLINE putWith #-}
-
-overflow :: State# RealWorld -> (# State# RealWorld, Int#, () #)
-overflow _ = error "Data.Bytewise: a writer wrote more bytes than its size"
-{-# NOINLINE overflow #-}
 
 -- | The number of bytes that the writer writes, counted without writing.
 putSize :: Put a -> Int
@@ -239,13 +237,13 @@ underflow written len _ =
 {-# NOINLINE underflow #-}
 
 -- | Write into the memory at the address, which holds the number of bytes
--- given. The number of bytes written, or 'Nothing', with nothing written,
--- when they do not fit.
+-- given, in one pass. The number of bytes written, or 'Nothing' when they
+-- do not fit; the memory may then hold some of them.
 putInto :: Put a -> Ptr Word8 -> Int -> IO (Maybe Int)
-putInto p@(Put m) (Ptr start) room@(I# r)
-  | putSize p > room = pure Nothing
-  | otherwise = IO $ \s -> case m (Buffer start r) 0# s of
-      (# s', o, _ #) -> (# s', Just (I# o) #)
+putInto (Put m) (Ptr start) (I# r) = IO $ \s -> case m (Buffer start r) 0# s of
+  (# s', o, _ #)
+    | isTrue# (o ># r) -> (# s', Nothing #)
+    | otherwise -> (# s', Just (I# o) #)
 {-# INLINE putInto #-}
 
 -- | Write the bytes as they are, with no length in front.
