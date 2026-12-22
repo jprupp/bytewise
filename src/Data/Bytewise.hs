@@ -168,6 +168,10 @@ instance Applicative Put where
     (# s', o', f #) -> case mx t o' s' of
       (# s'', o'', x #) -> let !y = f x in (# s'', o'', y #)
   {-# INLINE (<*>) #-}
+  liftA2 f (Put ma) (Put mb) = mkPut $ \t o s -> case ma t o s of
+    (# s', o', a #) -> case mb t o' s' of
+      (# s'', o'', b #) -> let !y = f a b in (# s'', o'', y #)
+  {-# INLINE liftA2 #-}
   Put ma *> Put mb = mkPut $ \t o s -> case ma t o s of
     (# s', o', _ #) -> mb t o' s'
   {-# INLINE (*>) #-}
@@ -283,7 +287,8 @@ describeFailure (Refused at why) = "Failed reading: " <> why <> " (at byte " <> 
 type Result a = (# (# Int#, a #) | Failure #)
 
 -- | A reader of bytes. It is given the whole input and the offset to read
--- at.
+-- at. Every value it gives is evaluated, as persist's are: 'pure' and
+-- 'fmap' evaluate theirs, so a parse leaves no thunks behind.
 newtype Get a = Get {unGet :: ByteString -> Int# -> Result a}
 
 -- | A reader from its function: 'mkPut' for readers.
@@ -298,7 +303,7 @@ instance Functor Get where
   {-# INLINE fmap #-}
 
 instance Applicative Get where
-  pure x = mkGet $ \_ o -> (# (# o, x #) | #)
+  pure !x = mkGet $ \_ o -> (# (# o, x #) | #)
   {-# INLINE pure #-}
   Get mf <*> Get mx = mkGet $ \bs o -> case mf bs o of
     (# (# o', f #) | #) -> case mx bs o' of
@@ -306,6 +311,12 @@ instance Applicative Get where
       (# | e #) -> (# | e #)
     (# | e #) -> (# | e #)
   {-# INLINE (<*>) #-}
+  liftA2 f (Get ma) (Get mb) = mkGet $ \bs o -> case ma bs o of
+    (# (# o', a #) | #) -> case mb bs o' of
+      (# (# o'', b #) | #) -> let !y = f a b in (# (# o'', y #) | #)
+      (# | e #) -> (# | e #)
+    (# | e #) -> (# | e #)
+  {-# INLINE liftA2 #-}
   Get ma *> Get mb = mkGet $ \bs o -> case ma bs o of
     (# (# o', _ #) | #) -> mb bs o'
     (# | e #) -> (# | e #)
