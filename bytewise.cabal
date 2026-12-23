@@ -33,7 +33,11 @@ source-repository head
 library
   exposed-modules:
       Data.Bytewise
+      Data.Bytewise.Json
+      Data.Bytewise.Json.Key
+      Data.Bytewise.Json.KeyMap
   other-modules:
+      Data.Bytewise.Json.Internal
       Paths_bytewise
   hs-source-dirs:
       src
@@ -41,6 +45,9 @@ library
   build-depends:
       base >=4.18 && <5
     , bytestring >=0.11.2 && <0.13
+    , containers >=0.6.7 && <0.9
+    , deepseq >=1.4 && <1.6
+    , text >=2.0.2 && <2.2
   default-language: Haskell2010
 
 test-suite spec

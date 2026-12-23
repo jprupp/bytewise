@@ -27,7 +27,15 @@ dependencies:
   - bytestring >= 0.11.2 && < 0.13
 library:
   source-dirs: src
-  exposed-modules: Data.Bytewise
+  exposed-modules:
+    - Data.Bytewise
+    - Data.Bytewise.Json
+    - Data.Bytewise.Json.Key
+    - Data.Bytewise.Json.KeyMap
+  dependencies:
+    - containers >= 0.6.7 && < 0.9
+    - deepseq >= 1.4 && < 1.6
+    - text >= 2.0.2 && < 2.2
 tests:
   spec:
     main: Spec.hs
