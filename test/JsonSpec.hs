@@ -51,6 +51,7 @@ spec = describe "JSON" $ do
     (decodeStrict "2.55e2" :: Maybe Word8) `shouldBe` Just 255
     (decodeStrict "1e1000000000" :: Maybe Int) `shouldBe` Nothing
     (decodeStrict "1e1000000000" :: Maybe Integer) `shouldBe` Nothing
+    (decodeStrict "0e1000000000" :: Maybe Integer) `shouldBe` Nothing
     (decodeStrict "[1e1000000000,-1e1000000000,1e-1000000000]" :: Maybe [Double]) `shouldBe` Just [1 / 0, -1 / 0, 0]
   it "tells the place of a failure" $
     (eitherDecodeStrict "[[1],[2,\"x\"]]" :: Either String [[Int]]) `shouldBe` Left "Error in $[1][1]: parsing Int failed, expected Number, but encountered String"

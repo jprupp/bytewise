@@ -838,11 +838,12 @@ instance FromJSON Natural where
       if i < 0 then fail ("parsing Natural failed, unexpected negative number " ++ show i) else pure (fromInteger i)
 
 parseInteger :: String -> Value -> Parser Integer
-parseInteger name = withNumber name $ \n -> case integerOf 1024 n of
-  Just i -> pure i
-  Nothing
-    | base10Exponent n > 1024 -> fail ("parsing " ++ name ++ " failed, found a number with exponent " ++ show (base10Exponent n) ++ ", but it must not be greater than 1024")
-    | otherwise -> fail ("parsing " ++ name ++ " failed, unexpected floating number " ++ show n)
+parseInteger name = withNumber name $ \n ->
+  if base10Exponent n > 1024
+    then fail ("parsing " ++ name ++ " failed, found a number with exponent " ++ show (base10Exponent n) ++ ", but it must not be greater than 1024")
+    else case integerOf 1024 n of
+      Just i -> pure i
+      Nothing -> fail ("parsing " ++ name ++ " failed, unexpected floating number " ++ show n)
 
 parseBounded :: (Integral i, Bounded i) => String -> Value -> Parser i
 parseBounded name = withNumber name $ \n -> case toBoundedInteger n of
