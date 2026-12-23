@@ -5,9 +5,11 @@
 module JsonSpec (spec) where
 
 import Data.ByteString (ByteString)
-import Data.ByteString.Builder (byteString)
+import Data.ByteString qualified as B
+import Data.ByteString.Builder (byteString, byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as L
+import Data.ByteString.Short (toShort)
 import Data.Bytewise.Json
 import Data.Bytewise.Json.KeyMap qualified as KeyMap
 import Data.Char (ord)
@@ -36,6 +38,10 @@ spec = describe "JSON" $ do
   prop "raw bytes keep their place" $ \n m ->
     let b k = B8.replicate (k `mod` 9000) '1'
      in encodingToStrictByteString (unsafeToEncoding (byteString (b n)) <> unsafeBytes (b m) <> int 7) === b n <> b m <> "7"
+  prop "bytes in hex" $ \w n ->
+    let b = B.pack (take (n `mod` 5000) (cycle (0 : 255 : w)))
+        plain x = "\"" <> L.toStrict (toLazyByteString (byteStringHex x)) <> "\""
+     in encodingToStrictByteString (hex b <> hexReversed (toShort b)) === plain b <> plain (B.reverse b)
   prop "whole and floating numbers" $ \i d ->
     let whole = (i * 1234567890123 :: Integer, d :: Double)
         ends = (minBound :: Int, maxBound :: Word)

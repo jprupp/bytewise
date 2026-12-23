@@ -39,6 +39,8 @@ module Data.Bytewise.Json.Internal
     fromBuilder,
     toBuilder,
     rawBytes,
+    hexEnc,
+    hexReversedEnc,
     byte,
     intEnc,
     wordEnc,
@@ -66,6 +68,7 @@ import Data.ByteString.Builder.Extra (BufferWriter, Next (..), runBuilder)
 import Data.ByteString.Internal qualified as BI
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Lazy.Internal qualified as LI
+import Data.ByteString.Short.Internal (ShortByteString (SBS))
 import Data.List (sortBy)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
@@ -477,6 +480,39 @@ rawBytes :: ByteString -> Encoding
 rawBytes (BI.BS fp n@(I# n')) = bounded n' $ \p s ->
   case unsafeWithForeignPtr fp (\q -> copyBytes (Ptr p) q n) of
     IO copy -> case copy s of (# s', _ #) -> (# s', plusAddr# p n' #)
+
+-- | Bytes in hex, in lowercase and between quotes.
+hexEnc :: ByteString -> Encoding
+hexEnc (BI.BS fp (I# n)) = bounded (2# *# n +# 2#) $ \p s ->
+  case unsafeWithForeignPtr fp (\(Ptr q) -> IO (\z -> (# fill (plusAddr# p 1#) q 0# (put8 p '"'# z), () #))) of
+    IO run -> case run s of
+      (# s1, _ #) -> let end = plusAddr# p (2# *# n +# 1#) in (# put8 end '"'# s1, plusAddr# end 1# #)
+  where
+    fill o q i z
+      | isTrue# (i +# 4# <=# n) = case one 0# z of z1 -> case one 1# z1 of z2 -> case one 2# z2 of z3 -> case one 3# z3 of z4 -> fill o q (i +# 4#) z4
+      | isTrue# (i <# n) = fill o q (i +# 1#) (one 0# z)
+      | otherwise = z
+      where
+        one k = \y -> case readWord8OffAddr# (plusAddr# q i) k y of
+          (# y1, w #) -> writeWord16OffAddr# (plusAddr# o (2# *# i)) k (hexPair w) y1
+        {-# INLINE one #-}
+
+-- | Bytes in hex, the last byte first, in lowercase and between quotes: how
+-- Bitcoin shows a hash.
+hexReversedEnc :: ShortByteString -> Encoding
+hexReversedEnc (SBS a) = bounded (2# *# n +# 2#) $ \p s ->
+  let end = plusAddr# p (2# *# n +# 1#)
+      fill i o z
+        | isTrue# (i >=# 0#) = fill (i -# 1#) (plusAddr# o 2#) (writeWord16OffAddr# o 0# (hexPair (indexWord8Array# a i)) z)
+        | otherwise = z
+   in (# put8 end '"'# (fill (n -# 1#) (plusAddr# p 1#) (put8 p '"'# s)), plusAddr# end 1# #)
+  where
+    n = sizeofByteArray# a
+
+-- | The two hex digits of a byte, as they lie in memory.
+hexPair :: Word8# -> Word16#
+hexPair w = indexWord16OffAddr# "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"# (word2Int# (word8ToWord# w))
+{-# INLINE hexPair #-}
 
 put8 :: Addr# -> Char# -> State# RealWorld -> State# RealWorld
 put8 p c = writeCharOffAddr# p 0# c

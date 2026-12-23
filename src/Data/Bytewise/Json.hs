@@ -82,6 +82,8 @@ module Data.Bytewise.Json
     fromEncoding,
     unsafeToEncoding,
     unsafeBytes,
+    hex,
+    hexReversed,
     null_,
     bool,
     text,
@@ -146,6 +148,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as B
 import Data.ByteString.Builder (Builder)
 import Data.ByteString.Lazy qualified as L
+import Data.ByteString.Short (ShortByteString)
 import Data.Bytewise.Json.Internal
 import Data.Char (isAlpha, isAlphaNum)
 import Data.Functor.Identity (Identity (..))
@@ -266,6 +269,15 @@ unsafeToEncoding = fromBuilder
 -- | These bytes, which must be JSON.
 unsafeBytes :: ByteString -> Encoding
 unsafeBytes = rawBytes
+
+-- | Bytes as a text in hex, in lowercase.
+hex :: ByteString -> Encoding
+hex = hexEnc
+
+-- | Bytes as a text in hex, in lowercase, the last byte first: how Bitcoin
+-- shows a hash.
+hexReversed :: ShortByteString -> Encoding
+hexReversed = hexReversedEnc
 
 null_, emptyArray_, emptyObject_ :: Encoding
 null_ = valueEnc Null

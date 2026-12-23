@@ -22,4 +22,5 @@ and this project adheres to the
 - `Data.Bytewise.Json`: JSON with the names, the classes and the output of
   `aeson`, written straight to its bytes and read in one pass; its numbers are
   exact decimals of its own (`Number`), its arrays lists, and its names `Text`.
-  `Data.Bytewise.Json.KeyMap` has the functions of an object.
+  `Data.Bytewise.Json.KeyMap` has the functions of an object, and `hex` and
+  `hexReversed` write bytes and hashes in hex without a builder.
