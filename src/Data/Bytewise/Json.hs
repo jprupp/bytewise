@@ -701,10 +701,9 @@ instance FromJSON Char where
 
 instance ToJSON () where toJSON () = Array []
 
+-- | Any value will do, as in aeson.
 instance FromJSON () where
-  parseJSON = withArray "()" $ \case
-    [] -> pure ()
-    _ -> fail "parsing () failed, expected an empty array"
+  parseJSON _ = pure ()
 
 instance (ToJSON a) => ToJSON [a] where
   toJSON = toJSONList
