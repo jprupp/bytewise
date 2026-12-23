@@ -1,7 +1,7 @@
-{-# LANGUAGE TypeFamilies #-}
-{-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE ImportQualifiedPost #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UnboxedTuples #-}
 {-# OPTIONS_HADDOCK hide #-}
 
@@ -148,6 +148,8 @@ instance Show Number where
       text = map (toEnum . fromEnum) (B.unpack (toStrictBytes (showEnc n)))
       showEnc (Decimal c e) = decimalPoint (c < 0) (normalize (Decimal (abs c) e))
 
+-- | A sum of numbers whose exponents are far apart is as long as their
+-- distance: do not add numbers of a stranger. A product is always small.
 instance Num Number where
   Decimal a x + Decimal b y
     | x == y = Decimal (a + b) x
@@ -556,7 +558,8 @@ decimalPoint minus (Decimal c e)
     -- the point before the last k digits
     split 0 = integerEnc c <> fromBuilder (BB.string7 ".0")
     split k
-      | IS i <- c, k <= 18 = case 10 ^ k of
+      | IS i <- c,
+        k <= 18 = case 10 ^ k of
           W# t -> case quotRemWord# (int2Word# i) t of
             (# q, r #) | I# k' <- k -> bounded 40# $ \p s -> case putWord q p s of
               (# s1, p1 #) -> (# putDigits k' r (plusAddr# p1 1#) (put8 p1 '.'# s1), plusAddr# p1 (k' +# 1#) #)
@@ -927,7 +930,8 @@ number a n minus i0
   | otherwise = case digits i0 0## of
       (# i1, m1 #)
         | isTrue# (i1 -# i0 ># 1#), 0x30## <- peek a i0 -> failed a n i0 "number without leading zero"
-        | isTrue# (i1 <# n), 0x2e## <- peek a i1 -> case digits (i1 +# 1#) m1 of
+        | isTrue# (i1 <# n),
+          0x2e## <- peek a i1 -> case digits (i1 +# 1#) m1 of
             (# i2, m2 #)
               | isTrue# (i2 ==# (i1 +# 1#)) -> failed a n i2 "digit after the point"
               | otherwise -> scaled i2 (i2 -# i1 -# 1#) (if isTrue# (i2 -# i0 <=# 19#) then whole m2 else signed (long i0 i1 * 10 ^ I# (i2 -# i1 -# 1#) + long (i1 +# 1#) i2))
@@ -951,7 +955,8 @@ number a n minus i0
       | isTrue# (i ==# j) = m
       | otherwise = short (i +# 1#) j (plusWord# (timesWord# m 10##) (minusWord# (peek a i) 48##))
     scaled i places c
-      | isTrue# (i <# n), isTrue# (eqWord# (or# (peek a i) 0x20##) 0x65##) =
+      | isTrue# (i <# n),
+        isTrue# (eqWord# (or# (peek a i) 0x20##) 0x65##) =
           let j = i +# 1#
               sign = if isTrue# (j <# n) then peek a j else 0##
               k = if isTrue# (eqWord# sign 0x2b##) || isTrue# (eqWord# sign 0x2d##) then j +# 1# else j

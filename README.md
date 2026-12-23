@@ -36,6 +36,14 @@ instance Serial Entry where
 -- encode (Entry 7 1000) is 12 bytes; decode reads it back
 ```
 
+## JSON
+
+`Data.Bytewise.Json` writes and reads JSON with the names and the output of
+`aeson`: `ToJSON`, `FromJSON`, `withObject`, `(.:)`, `pairs`, `encode`,
+`eitherDecode`. A program moves to it by its imports, except for code that is
+derived by generics, and code that uses `Scientific` or `Vector`: a number is
+a `Number`, an exact decimal, and an array is a list.
+
 ## When not to use it
 
 The input of a reader is one strict `ByteString`: there is no incremental

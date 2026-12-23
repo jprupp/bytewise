@@ -1,4 +1,5 @@
 {-# LANGUAGE ImportQualifiedPost #-}
+
 -- |
 -- Module      : Data.Bytewise.Json.KeyMap
 -- Description : The functions of an object

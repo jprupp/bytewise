@@ -1,14 +1,13 @@
 {-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE DefaultSignatures #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE GADTs #-}
 {-# LANGUAGE ImportQualifiedPost #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
-{-# LANGUAGE TypeOperators #-}
-{-# LANGUAGE GADTs #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-
+{-# LANGUAGE TypeOperators #-}
 
 -- |
 -- Module      : Data.Bytewise.Json
@@ -185,10 +184,10 @@ isInteger, isFloating :: Number -> Bool
 isInteger = isWhole
 isFloating = not . isWhole
 
--- | A whole number, computed out, or else the nearest floating number. Do not
--- use it for a number of a stranger: its exponent may be huge.
+-- | A whole number, or else the nearest floating number. A whole number with an
+-- exponent above 1024 is not computed out: it is given as an infinity.
 floatingOrInteger :: (RealFloat r, Integral i) => Number -> Either r i
-floatingOrInteger n = maybe (Left (toRealFloatNumber n)) (Right . fromInteger) (integerOf maxBound n)
+floatingOrInteger n = maybe (Left (toRealFloatNumber n)) (Right . fromInteger) (integerOf 1024 n)
 
 -- | The whole number if it is one of the type, for a number of any exponent.
 toBoundedInteger :: forall i. (Integral i, Bounded i) => Number -> Maybe i

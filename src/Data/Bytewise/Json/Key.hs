@@ -1,4 +1,5 @@
 {-# LANGUAGE ImportQualifiedPost #-}
+
 -- |
 -- Module      : Data.Bytewise.Json.Key
 -- Description : The name of a field, a 'Text'

@@ -23,6 +23,7 @@ import Data.Typeable (Typeable, typeRep)
 import Data.Word (Word16, Word32, Word64, Word8)
 import Foreign.Marshal.Alloc (allocaBytes)
 import Foreign.Marshal.Array (peekArray, pokeArray)
+import JsonSpec qualified
 import Numeric.Natural (Natural)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
@@ -30,6 +31,7 @@ import Test.QuickCheck
 
 main :: IO ()
 main = hspec $ do
+  JsonSpec.spec
   describe "the bytes of persist 1.0" $ do
     samePersist @Word8
     samePersist @Word16

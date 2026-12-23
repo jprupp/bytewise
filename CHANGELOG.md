@@ -19,3 +19,7 @@ and this project adheres to the
   each element is read by a direct call.
 - `putListOf`, `putMaybeOf` and `getMaybeOf`: a list and an optional value
   whose content is written and read with the functions given.
+- `Data.Bytewise.Json`: JSON with the names, the classes and the output of
+  `aeson`, written straight to its bytes and read in one pass; its numbers are
+  exact decimals of its own (`Number`), its arrays lists, and its names `Text`.
+  `Data.Bytewise.Json.KeyMap` has the functions of an object.
