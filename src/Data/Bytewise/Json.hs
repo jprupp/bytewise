@@ -16,12 +16,12 @@
 -- The names and the output are those of @aeson@, so that a program moves from
 -- one to the other by its imports. What differs:
 --
--- * a 'Key' is a 'Text', and an 'Array' is a list;
+-- * a t'Key' is a 'Text', and an t'Array' is a list;
 -- * a number is a t'Number' of this module, not a @Scientific@;
 -- * no instance is derived by "GHC.Generics";
 -- * the messages of a document that is not JSON are other ones.
 --
--- The functions of an 'Object' are in "Data.Bytewise.Json.KeyMap".
+-- The functions of an t'Object' are in "Data.Bytewise.Json.KeyMap".
 module Data.Bytewise.Json
   ( -- * Values
     Value (..),
@@ -724,7 +724,7 @@ instance (FromJSON a) => FromJSON (NonEmpty a) where
       x : xs -> pure (x :| xs)
       [] -> fail "parsing NonEmpty failed, unexpected empty list"
 
-instance (Ord a, ToJSON a) => ToJSON (Set a) where
+instance (ToJSON a) => ToJSON (Set a) where
   toJSON = toJSON . Set.toAscList
   toEncoding = toEncoding . Set.toAscList
 

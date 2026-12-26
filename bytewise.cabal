@@ -60,7 +60,7 @@ test-suite spec
       test
   ghc-options: -Wall -Wcompat -Wredundant-constraints
   build-depends:
-      QuickCheck >=2.13 && <2.18
+      QuickCheck >=2.13 && <2.20
     , base >=4.18 && <5
     , bytestring >=0.11.2 && <0.13
     , bytewise
