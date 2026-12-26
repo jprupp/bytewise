@@ -724,7 +724,7 @@ instance (FromJSON a) => FromJSON (NonEmpty a) where
       x : xs -> pure (x :| xs)
       [] -> fail "parsing NonEmpty failed, unexpected empty list"
 
-instance (Ord a, ToJSON a) => ToJSON (Set a) where
+instance (ToJSON a) => ToJSON (Set a) where
   toJSON = toJSON . Set.toAscList
   toEncoding = toEncoding . Set.toAscList
 
