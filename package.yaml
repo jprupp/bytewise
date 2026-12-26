@@ -43,7 +43,7 @@ tests:
     dependencies:
       - bytewise
       - hspec >= 2.7 && < 2.12
-      - QuickCheck >= 2.13 && < 2.18
+      - QuickCheck >= 2.13 && < 2.20
       - text >= 2.0.2 && < 2.2
       # the bytes of the instances are checked against those of persist
       - persist >= 1.0 && < 1.1
