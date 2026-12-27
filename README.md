@@ -49,3 +49,16 @@ a `Number`, an exact decimal, and an array is a list.
 The input of a reader is one strict `ByteString`: there is no incremental
 reading of a stream. Read a stream in pieces of known length, or use a
 streaming parser.
+
+## Development
+
+The `stack.yaml` and the Nix flake that build this package are in
+[jprupp/haskoin](https://github.com/jprupp/haskoin), which has every package of the
+project as a submodule, this one in `repos/bytewise`. In a clone of it:
+
+```sh
+stack test bytewise                                       # build and test with Stack
+nix build '.?submodules=1#bytewise'                       # the library
+nix build '.?submodules=1#checks.x86_64-linux.bytewise'   # the same, with its tests run in Nix's sandbox
+nix develop '.?submodules=1#bytewise'                     # a shell with GHC and the dependencies
+```
