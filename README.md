@@ -52,13 +52,5 @@ streaming parser.
 
 ## Development
 
-The `stack.yaml` and the Nix flake that build this package are in
-[jprupp/haskoin](https://github.com/jprupp/haskoin), which has every package of the
-project as a submodule, this one in `repos/bytewise`. In a clone of it:
-
-```sh
-stack test bytewise                                       # build and test with Stack
-nix build '.?submodules=1#bytewise'                       # the library
-nix build '.?submodules=1#checks.x86_64-linux.bytewise'   # the same, with its tests run in Nix's sandbox
-nix develop '.?submodules=1#bytewise'                     # a shell with GHC and the dependencies
-```
+Follow the [Haskoin development guide](https://github.com/jprupp/haskoin/blob/master/DEVELOPMENT.md).
+In `repos/bytewise`, run `haskell-dev test`.
