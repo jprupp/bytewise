@@ -56,4 +56,4 @@ benchmarks:
       - bytewise
       - deepseq >= 1.4 && < 1.6
       - persist >= 1.0 && < 1.1
-      - tasty-bench >= 0.3 && < 0.5
+      - tasty-bench >= 0.3 && < 0.6

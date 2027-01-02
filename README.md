@@ -50,6 +50,11 @@ The input of a reader is one strict `ByteString`: there is no incremental
 reading of a stream. Read a stream in pieces of known length, or use a
 streaming parser.
 
+## Install
+
+Add `bytewise` to your dependencies, or `bytewise-0.1.0` to `extra-deps` in
+`stack.yaml` if your Stack snapshot lacks it.
+
 ## Development
 
 Follow the [Haskoin development guide](https://github.com/jprupp/haskoin/blob/master/DEVELOPMENT.md).
