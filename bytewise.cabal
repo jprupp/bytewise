@@ -5,7 +5,7 @@ cabal-version: 1.12
 -- see: https://github.com/sol/hpack
 
 name:           bytewise
-version:        0.1.0
+version:        0.1.1
 synopsis:       A small binary serializer that writes each value in one piece of exact size
 description:    One class, Serial, for values written to bytes and read back. A writer
                 knows its size before it writes, so each value is one piece of memory of
